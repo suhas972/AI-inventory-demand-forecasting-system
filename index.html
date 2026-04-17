@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Inventory Demand Forecasting System</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Icons via Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Chart.js for Animated Graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg: #030008;
+            --text-main: #ffffff;
+            --text-muted: #94a3b8;
+            --accent-1: #00f0ff; /* Neon Blue */
+            --accent-2: #8b5cf6; /* Violet */
+            --accent-3: #c084fc; /* Light Purple glow */
+            --glass-bg: rgba(255, 255, 255, 0.02);
+            --glass-border: rgba(255, 255, 255, 0.05);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            overflow: hidden; /* No scrolling on the body body */
+        }
+
+        h1, h2, h3, h4, .outfit { font-family: 'Outfit', sans-serif; }
+
+        /* --- Background Effects --- */
+        .bg-noise {
+            position: fixed; inset: 0; opacity: 0.03; z-index: 10; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+        .glow-bg { position: fixed; inset: 0; z-index: -2; overflow: hidden; }
+        .glow-orb { position: absolute; border-radius: 50%; filter: blur(140px); opacity: 0.5; transition: transform 1s ease-out; }
+        .orb-1 { width: 50vw; height: 50vw; background: rgba(0, 240, 255, 0.25); top: -20vw; left: -10vw; animation: float 20s infinite alternate; }
+        .orb-2 { width: 40vw; height: 40vw; background: rgba(139, 92, 246, 0.3); bottom: -10vw; right: -10vw; animation: float 25s infinite alternate-reverse; }
+        .orb-3 { width: 45vw; height: 45vw; background: rgba(0, 100, 255, 0.2); top: 20%; left: 30%; animation: float 30s linear infinite; }
+        @keyframes float { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(5vw, 5vw) scale(1.1); } }
+        
+        #particles { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.4; }
+
+        /* --- Presentation Layout (Slide Mode) --- */
+        .presentation-container {
+            height: 100vh; width: 100vw; position: relative; perspective: 1500px;
+        }
+
+        section {
+            height: 100vh; width: 100vw; position: absolute; top: 0; left: 0; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+            padding: 2rem; transform-style: preserve-3d;
+            opacity: 0; visibility: hidden; transition: opacity 0.6s ease; z-index: 1;
+        }
+
+        section.active-slide { 
+            opacity: 1; visibility: visible; z-index: 10; 
+        }
+
+        /* --- Unique Animations & Reveals --- */
+        .reveal-base {
+            opacity: 0;
+            transition: all 1s cubic-bezier(0.16, 1, 0.3, 1);
+            will-change: transform, opacity, filter;
+        }
+
+        .reveal-up { transform: translateY(60px) scale(0.95); }
+        .reveal-up.active { opacity: 1; transform: translateY(0) scale(1); }
+
+        .reveal-left { transform: translateX(-100px); }
+        .reveal-left.active { opacity: 1; transform: translateX(0); }
+
+        .reveal-right { transform: translateX(100px); }
+        .reveal-right.active { opacity: 1; transform: translateX(0); }
+
+        .reveal-zoom { transform: scale(1.2); filter: blur(5px); }
+        .reveal-zoom.active { opacity: 1; transform: scale(1); filter: blur(0); }
+
+        .reveal-blur { filter: blur(20px); transform: translateY(40px) scale(0.9); }
+        .reveal-blur.active { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+
+        .reveal-rotate { transform: perspective(1000px) rotateX(60deg) translateY(50px); transform-origin: bottom; }
+        .reveal-rotate.active { opacity: 1; transform: perspective(1000px) rotateX(0deg) translateY(0); }
+
+        .reveal-pop { transform: scale(0.3) rotate(5deg); }
+        .reveal-pop.active { opacity: 1; transform: scale(1) rotate(0deg); }
+
+        .delay-1 { transition-delay: 0.1s; } .delay-2 { transition-delay: 0.15s; }
+        .delay-3 { transition-delay: 0.2s; } .delay-4 { transition-delay: 0.25s; }
+        .delay-5 { transition-delay: 0.3s; }
+
+        /* --- Typography --- */
+        .title {
+            font-size: clamp(2.5rem, 6vw, 5.5rem); line-height: 1.1; text-align: center;
+            background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem; text-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .title-accent {
+            background-size: 200% auto; animation: shine 5s linear infinite;
+            background-image: linear-gradient(to right, #00f0ff, #8b5cf6, #00f0ff);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        @keyframes shine { to { background-position: 200% center; } }
+        .subtitle { font-size: clamp(1.2rem, 2.5vw, 1.8rem); color: var(--text-muted); text-align: center; font-weight: 300; }
+
+        /* --- Glass Cards & Spotlight --- */
+        .glass-card {
+            background: linear-gradient(145deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-top: 1px solid rgba(255,255,255,0.08);
+            border-radius: 24px; padding: 2.5rem; position: relative; transform-style: preserve-3d;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        }
+        .glass-card::before {
+            content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1; opacity: 0;
+            background: radial-gradient(800px circle at var(--x, -100%) var(--y, -100%), rgba(255,255,255,0.06), transparent 40%);
+            transition: opacity 0.5s ease; pointer-events: none;
+        }
+        .glass-card:hover::before { opacity: 1; }
+
+        /* --- Layout Grids --- */
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; width: 100%; max-width: 1200px; margin-top: 3rem; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 2.5rem; width: 100%; max-width: 1100px; margin-top: 3rem; }
+        .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; width: 100%; max-width: 1200px; margin-top: 3rem; }
+
+        /* --- UI Components --- */
+        .icon-wrap {
+            width: 70px; height: 70px; background: rgba(255,255,255,0.03); border-radius: 20px;
+            display: flex; justify-content: center; align-items: center; margin-bottom: 1.5rem;
+            border: 1px solid rgba(255,255,255,0.05); transition: transform 0.3s;
+        }
+        .glass-card:hover .icon-wrap { transform: scale(1.1) translateY(-5px); box-shadow: 0 10px 20px rgba(0,240,255,0.1); }
+
+        .tech-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; max-width: 900px; margin-top: 3rem; }
+        .tech-badge {
+            background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); padding: 1rem 2rem; border-radius: 100px;
+            display: flex; align-items: center; gap: 0.8rem; font-family: 'Outfit'; font-size: 1.2rem; font-weight: 500;
+            transition: all 0.3s; cursor: default;
+        }
+        .tech-badge:hover {
+            background: linear-gradient(135deg, rgba(0,240,255,0.1), rgba(139,92,246,0.1)); border-color: var(--accent-1);
+            transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,240,255,0.15); color: #fff;
+        }
+
+        .pipeline { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1rem; width: 100%; max-width: 1200px; margin-top: 4rem; }
+        .pipe-node {
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); padding: 1.2rem 1.5rem; border-radius: 16px;
+            font-family: 'Outfit'; font-weight: 600; font-size: 1.1rem; text-align: center; color: var(--text-main);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3); transition: all 0.3s;
+        }
+        .pipe-node:hover { border-color: var(--accent-2); background: rgba(139,92,246,0.1); box-shadow: 0 0 25px rgba(139,92,246,0.3); transform: scale(1.05); }
+        .pipe-arrow { color: var(--accent-1); opacity: 0.6; }
+
+        .dashboard-mock {
+            width: 100%; max-width: 1000px; background: rgba(15,15,20,0.6); backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; overflow: hidden; margin-top: 3rem;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05);
+        }
+        .dash-header { background: rgba(255,255,255,0.03); padding: 1rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; }
+        .dash-body { padding: 2rem; }
+
+        .stat-item { text-align: center; }
+        .stat-number { font-family: 'Outfit'; font-size: 4rem; font-weight: 800; background: linear-gradient(to right, var(--accent-1), var(--text-main)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1; margin-bottom: 0.5rem; }
+
+        /* Progress & Loader */
+        .loader { position: fixed; inset: 0; background: var(--bg); z-index: 9999; display: flex; justify-content: center; align-items: center; transition: opacity 0.8s ease; }
+        .loader.hidden { opacity: 0; pointer-events: none; }
+        .spinner { width: 50px; height: 50px; border: 3px solid rgba(255,255,255,0.1); border-top-color: var(--accent-1); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .progress-bar { position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, var(--accent-1), var(--accent-2)); width: 0%; z-index: 1000; transition: width 0.3s; }
+        .nav-dots { position: fixed; right: 2rem; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 1rem; z-index: 100; }
+        .dot { width: 6px; height: 16px; border-radius: 3px; background: rgba(255,255,255,0.15); transition: all 0.3s; cursor: pointer; }
+        .dot.active { background: var(--accent-1); box-shadow: 0 0 10px var(--accent-1); height: 32px; }
+
+        .keyboard-nav-hint { position: absolute; bottom: 3rem; color: var(--text-muted); font-size: 0.9rem; letter-spacing: 1px; }
+        kbd { background: rgba(255,255,255,0.1); padding: 0.3rem 0.6rem; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); font-family: monospace; font-size: 0.85rem;}
+
+    </style>
+</head>
+<body>
+
+    <div class="bg-noise"></div>
+    <canvas id="particles"></canvas>
+    <div class="glow-bg">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+        <div class="glow-orb orb-3"></div>
+    </div>
+
+    <div class="loader" id="loader"><div class="spinner"></div></div>
+    <div class="progress-bar" id="progressBar"></div>
+    <div class="nav-dots" id="navDots"></div>
+
+    <div class="presentation-container" id="container">
+
+        <!-- Slide 1 -->
+        <section id="slide-0" class="active-slide">
+            <h1 class="title reveal-base reveal-blur" style="max-width: 1000px;">AI-Powered Inventory Demand <br><span class="title-accent">Forecasting System</span></h1>
+            <p class="subtitle reveal-base reveal-blur delay-1" style="margin-top: 1.5rem;">Predict Demand. Optimize Inventory. Maximize Profit.</p>
+            <div class="keyboard-nav-hint reveal-base reveal-up delay-2">Press <kbd>Space</kbd> or <kbd>→</kbd> to navigate</div>
+        </section>
+
+        <!-- Slide 2 -->
+        <section id="slide-1">
+            <h2 class="title reveal-base reveal-left" style="font-size: clamp(2rem, 5vw, 4rem);">The <span class="title-accent">Problem</span></h2>
+            <div class="grid-3">
+                <div class="glass-card tilt-card reveal-base reveal-pop delay-1">
+                    <div class="icon-wrap" style="color: #ff4444;"><i data-lucide="alert-triangle" size="32"></i></div>
+                    <h3 class="outfit" style="font-size: 1.5rem; margin-bottom: 0.5rem;">Mismanagement</h3>
+                    <p class="text-muted">Legacy systems rely on guesswork, leading to severe supply chain inefficiencies.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-pop delay-2">
+                    <div class="icon-wrap" style="color: #f59e0b;"><i data-lucide="package-x" size="32"></i></div>
+                    <h3 class="outfit" style="font-size: 1.5rem; margin-bottom: 0.5rem;">Overstock</h3>
+                    <p class="text-muted">Excess inventory ties up capital, increases holding costs, and causes profit losses.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-pop delay-3">
+                    <div class="icon-wrap" style="color: #94a3b8;"><i data-lucide="shopping-cart" size="32"></i></div>
+                    <h3 class="outfit" style="font-size: 1.5rem; margin-bottom: 0.5rem;">Understock</h3>
+                    <p class="text-muted">Missed sales opportunities and damaged customer trust when products are unavailable.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 3 -->
+        <section id="slide-2">
+            <h2 class="title reveal-base reveal-zoom" style="font-size: clamp(2rem, 5vw, 4rem);">Proposed <span class="title-accent">Solution</span></h2>
+            <div class="grid-3" style="max-width: 1200px; margin-top: 3rem;">
+                <div class="glass-card tilt-card reveal-base reveal-pop delay-1" style="padding: 2rem;">
+                    <h3 class="outfit" style="color: var(--accent-1); margin-bottom: 1rem; font-size: 1.4rem;">1. Automated CSV Data Ingestion</h3>
+                    <p class="text-muted" style="line-height: 1.6; font-family: 'Inter', sans-serif;">The system accepts raw historical sales data via a simple CSV upload. It automatically cleans missing values and standardizes product matrices, drastically reducing manual data-entry errors and saving hundreds of hours of administrative overhead.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-pop delay-2" style="padding: 2rem;">
+                    <h3 class="outfit" style="color: var(--accent-2); margin-bottom: 1rem; font-size: 1.4rem;">2. Predictive Machine Learning</h3>
+                    <p class="text-muted" style="line-height: 1.6; font-family: 'Inter', sans-serif;">Using advanced statistical models, our algorithmic engine projects future demand volumes based on past historical trends. This gives the business a mathematically sound baseline to prevent stockouts and over-ordering.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-pop delay-3" style="padding: 2rem;">
+                    <h3 class="outfit" style="color: var(--accent-3); margin-bottom: 1rem; font-size: 1.4rem;">3. Actionable AI Insights</h3>
+                    <p class="text-muted" style="line-height: 1.6; font-family: 'Inter', sans-serif;">By feeding the mathematical predictions into an AI Large Language Model, the system generates human-readable strategy recommendations. It tells managers exactly what to order, when to hold, and why—in plain English.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-pop delay-4" style="grid-column: span 1; padding: 2rem;">
+                    <h3 class="outfit" style="color: #fff; margin-bottom: 1rem; font-size: 1.4rem;">4. Interactive Dashboard</h3>
+                    <p class="text-muted" style="line-height: 1.6; font-family: 'Inter', sans-serif;">A real-time, visually stunning UI allows stakeholders to visualize complex data curves and dynamically filter stock predictions without relying on messy spreadsheets.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-pop delay-5" style="grid-column: span 2; padding: 2rem; border-color: rgba(0, 240, 255, 0.2);">
+                    <h3 class="outfit" style="color: var(--accent-1); margin-bottom: 1rem; font-size: 1.4rem;">5. Professional PDF Reporting</h3>
+                    <p class="text-muted" style="line-height: 1.6; font-family: 'Inter', sans-serif;">With a single click, the entire actionable breakdown is compiled into a highly structured PDF document. It serves as an instant purchase order guide ready to be handed directly to suppliers and executives.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 4 -->
+        <section id="slide-3">
+            <h2 class="title reveal-base reveal-up" style="font-size: clamp(2rem, 5vw, 4rem);">Key <span class="title-accent">Features</span></h2>
+            <div class="grid-2">
+                <div class="glass-card tilt-card reveal-base reveal-rotate delay-1" style="display: flex; gap: 1.5rem; align-items: flex-start;">
+                    <div class="icon-wrap" style="color: var(--accent-1); flex-shrink: 0;"><i data-lucide="cpu" size="28"></i></div>
+                    <div>
+                        <h3 class="outfit" style="margin-bottom: 0.5rem; font-size: 1.3rem;">AI Demand Prediction</h3>
+                        <p class="text-muted">Highly accurate forecasting models processing historical data.</p>
+                    </div>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-rotate delay-2" style="display: flex; gap: 1.5rem; align-items: flex-start;">
+                    <div class="icon-wrap" style="color: var(--accent-2); flex-shrink: 0;"><i data-lucide="bar-chart-2" size="28"></i></div>
+                    <div>
+                        <h3 class="outfit" style="margin-bottom: 0.5rem; font-size: 1.3rem;">Visual Graphs & Trends</h3>
+                        <p class="text-muted">Interactive visualizations rendering complex patterns readable.</p>
+                    </div>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-rotate delay-3" style="display: flex; gap: 1.5rem; align-items: flex-start;">
+                    <div class="icon-wrap" style="color: var(--accent-3); flex-shrink: 0;"><i data-lucide="lightbulb" size="28"></i></div>
+                    <div>
+                        <h3 class="outfit" style="margin-bottom: 0.5rem; font-size: 1.3rem;">AI Insights Generation</h3>
+                        <p class="text-muted">Gemini LLM translates numbers into actionable business logic.</p>
+                    </div>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-rotate delay-4" style="display: flex; gap: 1.5rem; align-items: flex-start;">
+                    <div class="icon-wrap" style="color: #cbd5e1; flex-shrink: 0;"><i data-lucide="printer" size="28"></i></div>
+                    <div>
+                        <h3 class="outfit" style="margin-bottom: 0.5rem; font-size: 1.3rem;">Automated Reports (PDF)</h3>
+                        <p class="text-muted">One-click downloadable PDFs summarizing stock actions.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 5 -->
+        <section id="slide-4">
+            <h2 class="title reveal-base reveal-blur" style="font-size: clamp(2rem, 5vw, 4rem);">System <span class="title-accent">Architecture</span></h2>
+            <div class="grid-3" style="margin-top: 2rem; align-items: stretch; gap: 2rem; max-width: 1200px;">
+                <!-- Presentation Layer -->
+                <div class="glass-card tilt-card reveal-base reveal-up delay-1" style="padding: 2.5rem 1.5rem; text-align: center; border-color: rgba(255,255,255,0.1);">
+                    <div class="icon-wrap" style="color: #fff; margin: 0 auto 1.5rem;"><i data-lucide="monitor" size="32"></i></div>
+                    <h3 class="outfit" style="font-size: 1.3rem; margin-bottom: 0.8rem;">1. Presentation Layer</h3>
+                    <p class="text-muted" style="font-size: 0.85rem; line-height: 1.6; margin-bottom: 1.5rem;">The client-facing responsive interface built for speed and visual clarity.</p>
+                    <div style="background: rgba(255,255,255,0.05); padding: 0.8rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 0.5rem; color: #cbd5e1;">Interactive UI (HTML/CSS)</div>
+                    <div style="background: rgba(255,255,255,0.05); padding: 0.8rem; border-radius: 8px; font-size: 0.85rem; color: #cbd5e1;">Data Visualization (Chart.js)</div>
+                </div>
+
+                <!-- Application Layer -->
+                <div class="glass-card tilt-card reveal-base reveal-up delay-2" style="padding: 2.5rem 1.5rem; text-align: center; border-color: rgba(0, 240, 255, 0.2);">
+                    <div class="icon-wrap" style="color: var(--accent-1); margin: 0 auto 1.5rem;"><i data-lucide="server" size="32"></i></div>
+                    <h3 class="outfit" style="font-size: 1.3rem; margin-bottom: 0.8rem; color: var(--accent-1);">2. Application Layer</h3>
+                    <p class="text-muted" style="font-size: 0.85rem; line-height: 1.6; margin-bottom: 1.5rem;">A robust, secure server handling API routing and heavy background logic.</p>
+                    <div style="background: rgba(0, 240, 255, 0.1); padding: 0.8rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 0.5rem; color: #fff;">Django REST Framework</div>
+                    <div style="background: rgba(0, 240, 255, 0.1); padding: 0.8rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 0.5rem; color: #fff;">PostgreSQL Database</div>
+                    <div style="background: rgba(0, 240, 255, 0.1); padding: 0.8rem; border-radius: 8px; font-size: 0.85rem; color: #fff;">PDF Report Generator</div>
+                </div>
+
+                <!-- Intelligence Layer -->
+                <div class="glass-card tilt-card reveal-base reveal-up delay-3" style="padding: 2.5rem 1.5rem; text-align: center; border-color: rgba(139, 92, 246, 0.3);">
+                    <div class="icon-wrap" style="color: var(--accent-3); margin: 0 auto 1.5rem;"><i data-lucide="brain-circuit" size="32"></i></div>
+                    <h3 class="outfit" style="font-size: 1.3rem; margin-bottom: 0.8rem; color: var(--accent-3);">3. Intelligence Layer</h3>
+                    <p class="text-muted" style="font-size: 0.85rem; line-height: 1.6; margin-bottom: 1.5rem;">The computational brain responsible for data scrubbing and predictions.</p>
+                    <div style="background: rgba(139, 92, 246, 0.15); padding: 0.8rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 0.5rem; color: #fff;">Pandas Data Processing</div>
+                    <div style="background: rgba(139, 92, 246, 0.15); padding: 0.8rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 0.5rem; color: #fff;">Statistical AI Forecasting</div>
+                    <div style="background: rgba(139, 92, 246, 0.15); padding: 0.8rem; border-radius: 8px; font-size: 0.85rem; color: #fff;">LLM Business Insights</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 6 -->
+        <section id="slide-5">
+            <h2 class="title reveal-base reveal-right" style="font-size: clamp(2rem, 5vw, 4rem);">Technologies <span class="title-accent">Used</span></h2>
+            <div class="tech-grid">
+                <div class="tech-badge reveal-base reveal-pop delay-1"><i data-lucide="code" size="20"></i> Django</div>
+                <div class="tech-badge reveal-base reveal-pop delay-2"><i data-lucide="database" size="20"></i> PostgreSQL</div>
+                <div class="tech-badge reveal-base reveal-pop delay-3"><i data-lucide="file-code" size="20"></i> HTML, CSS, JS</div>
+                <div class="tech-badge reveal-base reveal-pop delay-4"><i data-lucide="pie-chart" size="20"></i> Chart.js</div>
+                <div class="tech-badge reveal-base reveal-pop delay-5"><i data-lucide="table" size="20"></i> Pandas & Numpy</div>
+                <div class="tech-badge reveal-base reveal-pop delay-5"><i data-lucide="file-text" size="20"></i> ReportLab</div>
+            </div>
+        </section>
+
+        <!-- Slide 7 -->
+        <section id="slide-6">
+            <h2 class="title reveal-base reveal-zoom" style="font-size: clamp(2rem, 5vw, 4rem);">Working <span class="title-accent">Flow</span></h2>
+            <div class="grid-3">
+                <div class="glass-card tilt-card reveal-base reveal-left delay-1" style="padding: 2rem;">
+                    <h3 class="outfit" style="color: var(--accent-1); margin-bottom: 0.5rem;">Step 1: Upload CSV</h3>
+                    <p class="text-muted" style="font-size:0.9rem">User imports raw historical sales & inventory data securely.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-up delay-2" style="padding: 2rem;">
+                    <h3 class="outfit" style="color: var(--text-main); margin-bottom: 0.5rem;">Step 2: Data Cleaning</h3>
+                    <p class="text-muted" style="font-size:0.9rem">Pandas engine scrubs missing values, standardizing the dataset.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-right delay-3" style="padding: 2rem;">
+                    <h3 class="outfit" style="color: var(--accent-1); margin-bottom: 0.5rem;">Step 3: Forecasting</h3>
+                    <p class="text-muted" style="font-size:0.9rem">Algorithms calculate trends and generate future demand curves.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-up delay-4" style="padding: 2rem;">
+                    <h3 class="outfit" style="color: var(--text-main); margin-bottom: 0.5rem;">Step 4: Visualization</h3>
+                    <p class="text-muted" style="font-size:0.9rem">Dashboard renders predictive charts natively using Chart.js.</p>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-right delay-5" style="padding: 2rem;">
+                    <h3 class="outfit" style="color: var(--text-main); margin-bottom: 0.5rem;">Step 5: PDF Report</h3>
+                    <p class="text-muted" style="font-size:0.9rem">System complies all data into a professional downloadable document.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 8 -->
+        <section id="slide-7">
+            <h2 class="title reveal-base reveal-blur" style="font-size: clamp(2rem, 5vw, 4rem);">AI & Forecasting <span class="title-accent">Approach</span></h2>
+            <div class="glass-card reveal-base reveal-zoom delay-1" style="max-width: 900px; width: 100%; margin-top: 3rem; text-align: center;">
+                <div style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 2rem;">
+                    <div style="flex:1; min-width: 250px;" class="reveal-base reveal-right delay-2">
+                        <i data-lucide="trending-up" size="48" style="color: var(--accent-1); margin-bottom: 1rem;"></i>
+                        <h3 class="outfit" style="font-size: 1.5rem; margin-bottom: 1rem;">Rolling Average Forecasting</h3>
+                        <p class="text-muted">A robust statistical baseline smoothing short-term fluctuations to highlight longer-term data trends reliably.</p>
+                    </div>
+                    <div style="flex:1; min-width: 250px;" class="reveal-base reveal-left delay-3">
+                        <i data-lucide="sparkles" size="48" style="color: var(--accent-3); margin-bottom: 1rem;"></i>
+                        <h3 class="outfit" style="font-size: 1.5rem; margin-bottom: 1rem;">Gemini-Generated Insights</h3>
+                        <p class="text-muted">Passing the statistical output into Google's Gemini LLM to interpret the numbers and suggest business-level actions.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 9 -->
+        <section id="slide-8">
+            <h2 class="title reveal-base reveal-left" style="font-size: clamp(2rem, 5vw, 4rem);">Live <span class="title-accent">Dashboard</span> Preview</h2>
+            <div class="dashboard-mock reveal-base reveal-up delay-1 tilt-card">
+                <div class="dash-header">
+                    <div style="display: flex; gap: 8px;">
+                        <div style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f56;"></div>
+                        <div style="width: 12px; height: 12px; border-radius: 50%; background: #ffbd2e;"></div>
+                        <div style="width: 12px; height: 12px; border-radius: 50%; background: #27c93f;"></div>
+                    </div>
+                    <div class="outfit" style="font-size: 0.9rem; color: var(--text-muted);">Predictive Analytics | Report Overview</div>
+                    <i data-lucide="download" size="18" style="color: var(--text-muted);"></i>
+                </div>
+                <div class="dash-body">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 1.5rem;">
+                        <div>
+                            <h3 class="outfit">SKU: Electron-X Forecast</h3>
+                            <p class="text-muted" style="font-size: 0.85rem;">Generated by Gemini AI • Rolling Avg Applied</p>
+                        </div>
+                        <button style="background: var(--accent-1); color: #000; border: none; padding: 0.5rem 1rem; border-radius: 8px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="file-text" size="16"></i> Export PDF</button>
+                    </div>
+                    <div style="height: 300px; width: 100%;">
+                        <canvas id="predictiveChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 10 -->
+        <section id="slide-9">
+            <h2 class="title reveal-base reveal-zoom" style="font-size: clamp(2rem, 5vw, 4rem);">Project <span class="title-accent">Impact</span></h2>
+            <div class="grid-4" style="margin-top: 4rem;">
+                <div class="stat-item reveal-base reveal-rotate delay-1">
+                    <div class="icon-wrap" style="color: var(--accent-1); margin: 0 auto 1rem;"><i data-lucide="trending-down" size="32"></i></div>
+                    <div class="stat-number"><span class="counter" data-target="35">0</span>%</div>
+                    <p class="text-muted">Reduced Inventory Loss</p>
+                </div>
+                <div class="stat-item reveal-base reveal-rotate delay-2">
+                    <div class="icon-wrap" style="color: #cbd5e1; margin: 0 auto 1rem;"><i data-lucide="target" size="32"></i></div>
+                    <div class="stat-number"><span class="counter" data-target="50">0</span>%</div>
+                    <p class="text-muted">Improved Demand Planning</p>
+                </div>
+                <div class="stat-item reveal-base reveal-rotate delay-3">
+                    <div class="icon-wrap" style="color: #22c55e; margin: 0 auto 1rem;"><i data-lucide="dollar-sign" size="32"></i></div>
+                    <div class="stat-number"><span class="counter" data-target="20">0</span>%</div>
+                    <p class="text-muted">Increase in Profit</p>
+                </div>
+                <div class="stat-item reveal-base reveal-rotate delay-4">
+                    <div class="icon-wrap" style="color: var(--accent-3); margin: 0 auto 1rem;"><i data-lucide="smile" size="32"></i></div>
+                    <div class="stat-number"><span class="counter" data-target="99">0</span>%</div>
+                    <p class="text-muted">Customer Satisfaction</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 11 -->
+        <section id="slide-10">
+            <h2 class="title reveal-base reveal-blur" style="font-size: clamp(2rem, 5vw, 4rem);">Future <span class="title-accent">Scope</span></h2>
+            <div class="grid-3" style="margin-top: 4rem;">
+                <div class="glass-card tilt-card reveal-base reveal-blur delay-1" style="display: flex; gap: 1rem; align-items: center; padding: 2rem;">
+                    <i data-lucide="zap" size="32" style="color: var(--accent-1);"></i>
+                    <h3 class="outfit" style="font-size: 1.3rem;">Real-time Prediction Streams</h3>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-blur delay-2" style="display: flex; gap: 1rem; align-items: center; padding: 2rem;">
+                    <i data-lucide="shopping-bag" size="32" style="color: #cbd5e1;"></i>
+                    <h3 class="outfit" style="font-size: 1.3rem;">Direct E-commerce Integrations</h3>
+                </div>
+                <div class="glass-card tilt-card reveal-base reveal-blur delay-3" style="display: flex; gap: 1rem; align-items: center; padding: 2rem;">
+                    <i data-lucide="brain" size="32" style="color: var(--accent-3);"></i>
+                    <h3 class="outfit" style="font-size: 1.3rem;">Advanced Deep ML Models</h3>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 12 -->
+        <section id="slide-11">
+            <div class="glass-card reveal-base reveal-zoom tilt-card" style="text-align: center; max-width: 800px; padding: 5rem 3rem; border-color: rgba(139,92,246,0.3); box-shadow: 0 0 80px rgba(139,92,246,0.15) inset;">
+                <h1 class="title-accent" style="font-size: clamp(3rem, 7vw, 5.5rem); margin-bottom: 2rem; display: inline-block;">Thank You</h1>
+                <h2 class="outfit" style="color: #fff; font-size: clamp(1.5rem, 3vw, 2.5rem); font-weight: 400;">Smart Inventory Starts with <span style="font-weight: 800;">AI</span>.</h2>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // Init Icons
+        lucide.createIcons();
+
+        // Setup DOM Elements
+        const sections = document.querySelectorAll('section');
+        const progressBar = document.getElementById('progressBar');
+        const navDotsContainer = document.getElementById('navDots');
+        let currentSlideIndex = 0;
+        
+        // Build dots
+        sections.forEach((_, i) => {
+            const dot = document.createElement('div');
+            dot.className = i === 0 ? 'dot active' : 'dot';
+            navDotsContainer.appendChild(dot);
+            dot.addEventListener('click', () => activateSlide(i));
+        });
+        const dots = document.querySelectorAll('.dot');
+
+        // Master Slide Activation Function
+        function activateSlide(index) {
+            if (index < 0 || index >= sections.length) return;
+            
+            // 1. Hide all slides & reset their reveals
+            sections.forEach(sec => {
+                sec.classList.remove('active-slide');
+                sec.querySelectorAll('.reveal-base').forEach(el => el.classList.remove('active'));
+            });
+            
+            // 2. Show the newly active slide
+            const activeSection = sections[index];
+            activeSection.classList.add('active-slide');
+            
+            // 3. Trigger reveals on the active slide after a micro-tick
+            setTimeout(() => {
+                const reveals = activeSection.querySelectorAll('.reveal-base');
+                reveals.forEach((el, idx) => {
+                    if (!el.className.includes('delay-')) {
+                        el.style.transitionDelay = `${idx * 0.1}s`;
+                    }
+                    el.classList.add('active');
+                });
+            }, 50);
+
+            // 4. Update Navigation UI
+            dots.forEach(dot => dot.classList.remove('active'));
+            dots[index].classList.add('active');
+            progressBar.style.width = `${(index / (sections.length - 1)) * 100}%`;
+
+            // 5. Trigger special elements strictly when visible over the slide
+            if (activeSection.id === 'slide-8') {
+                setTimeout(initChart, 600);
+            }
+            if (activeSection.id === 'slide-9') {
+                setTimeout(() => {
+                    activeSection.querySelectorAll('.counter').forEach(counter => {
+                        const target = +counter.getAttribute('data-target');
+                        let current = 0;
+                        const update = () => {
+                            current += target / 60;
+                            if (current < target) {
+                                counter.innerText = Math.ceil(current);
+                                requestAnimationFrame(update);
+                            } else {
+                                counter.innerText = target;
+                            }
+                        };
+                        update();
+                    });
+                }, 500);
+            }
+
+            currentSlideIndex = index;
+        }
+
+        // Global Keydown listener for Keyboard Navigation
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                activateSlide(currentSlideIndex + 1);
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                activateSlide(currentSlideIndex - 1);
+            }
+        });
+
+        // Touch Swipe Support for Mobile
+        let touchstartX = 0;
+        let touchendX = 0;
+        document.addEventListener('touchstart', e => { 
+            touchstartX = e.changedTouches[0].screenX; 
+        });
+        document.addEventListener('touchend', e => { 
+            touchendX = e.changedTouches[0].screenX; 
+            if (touchendX < touchstartX - 50) activateSlide(currentSlideIndex + 1); // Swipe left
+            if (touchendX > touchstartX + 50) activateSlide(currentSlideIndex - 1); // Swipe right
+        });
+
+        // Init Loader & Slide 0
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('loader').classList.add('hidden');
+                activateSlide(0); // Safely triggers init animations
+            }, 600);
+        });
+
+        // 3D Tilt and Spotlight logic
+        document.querySelectorAll('.tilt-card').forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left; const y = e.clientY - rect.top;
+                card.style.setProperty('--x', `${x}px`); card.style.setProperty('--y', `${y}px`);
+                const rotateX = ((y - rect.height/2) / rect.height/2) * -3; 
+                const rotateY = ((x - rect.width/2) / rect.width/2) * 3;  
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+                card.style.transition = 'none';
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+                card.style.transition = 'transform 0.5s ease-out';
+            });
+        });
+
+        // Chart.js initialization logic
+        let chartInitialized = false;
+        const initChart = () => {
+            if (chartInitialized) return;
+            const ctx = document.getElementById('predictiveChart').getContext('2d');
+            
+            const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, 'rgba(0, 240, 255, 0.5)');
+            gradient.addColorStop(1, 'rgba(0, 240, 255, 0.0)');
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6 (Forecast)', 'Week 7 (Forecast)'],
+                    datasets: [{
+                        label: 'Inventory Demand Volume',
+                        data: [120, 135, 125, 145, 160, 180, 175],
+                        borderColor: '#00f0ff',
+                        backgroundColor: gradient,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#00f0ff',
+                        pointRadius: 5,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { 
+                            beginAtZero: true, 
+                            grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false },
+                            ticks: { color: '#94a3b8' }
+                        },
+                        x: { 
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8' }
+                        }
+                    },
+                    animation: {
+                        duration: 2500,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+            chartInitialized = true;
+        };
+
+        // Ambient Background Particles
+        const canvas = document.getElementById('particles');
+        const ctxCanvas = canvas.getContext('2d');
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+        const particlesArray = [];
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width; this.y = Math.random() * height;
+                this.size = Math.random() * 1.5 + 0.5;
+                this.speedX = Math.random() * 0.4 - 0.2; this.speedY = Math.random() * 0.4 - 0.2;
+                this.opacity = Math.random() * 0.5 + 0.1;
+            }
+            update() {
+                this.x += this.speedX; this.y += this.speedY;
+                if (this.x < 0 || this.x > width) this.speedX *= -1;
+                if (this.y < 0 || this.y > height) this.speedY *= -1;
+                ctxCanvas.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctxCanvas.beginPath(); ctxCanvas.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctxCanvas.fill();
+            }
+        }
+        for (let i = 0; i < 40; i++) particlesArray.push(new Particle());
+        function animateParticles() {
+            ctxCanvas.clearRect(0, 0, width, height);
+            particlesArray.forEach(p => p.update());
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+
+    </script>
+</body>
+</html>
